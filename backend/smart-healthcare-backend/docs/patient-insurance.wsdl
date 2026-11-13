@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- WSDL du service SOAP "Dossier Patient & Facturation Assurance" (disponible aussi en ligne : http://localhost:8083/ws/patient-insurance.wsdl) -->
+<wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/" xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/"
+                  xmlns:sch="http://smarthealthcare.tn/insurance" xmlns:tns="http://smarthealthcare.tn/insurance" targetNamespace="http://smarthealthcare.tn/insurance">
+  <wsdl:types>
+      <!-- Contrat SOAP du service Dossier Patient & Facturation Assurance (CNAM). Genere par soap_gen.py -->
+      <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:tns="http://smarthealthcare.tn/insurance" targetNamespace="http://smarthealthcare.tn/insurance" elementFormDefault="qualified">
+        <xs:complexType name="FeuilleDeSoins">
+          <xs:sequence>
+            <xs:element name="numero" type="xs:string"/>
+            <xs:element name="patientId" type="xs:string"/>
+            <xs:element name="codeActe" type="xs:string"/>
+            <xs:element name="libelleActe" type="xs:string"/>
+            <xs:element name="praticien" type="xs:string"/>
+            <xs:element name="dateSoins" type="xs:string"/>
+            <xs:element name="quantite" type="xs:int"/>
+            <xs:element name="montantTotal" type="xs:decimal"/>
+            <xs:element name="tauxApplique" type="xs:int"/>
+            <xs:element name="montantRembourse" type="xs:decimal"/>
+            <xs:element name="resteACharge" type="xs:decimal"/>
+            <xs:element name="signature" type="xs:string"/>
+            <xs:element name="statut" type="xs:string"/>
+          </xs:sequence>
+        </xs:complexType>
+        <xs:complexType name="Garantie">
+          <xs:sequence>
+            <xs:element name="codeActe" type="xs:string"/>
+            <xs:element name="libelleActe" type="xs:string"/>
+            <xs:element name="tarifConventionne" type="xs:decimal"/>
+            <xs:element name="tauxRemboursement" type="xs:int"/>
+            <xs:element name="montantRembourse" type="xs:decimal"/>
+            <xs:element name="resteACharge" type="xs:decimal"/>
+          </xs:sequence>
+        </xs:complexType>
+        <xs:element name="verifierDroitsCNAMRequest">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="patientId" type="xs:string"/>
+              <xs:element name="codeActe" type="xs:string"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="verifierDroitsCNAMResponse">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="patientId" type="xs:string"/>
+              <xs:element name="nomComplet" type="xs:string"/>
+              <xs:element name="matriculeCnam" type="xs:string"/>
+              <xs:element name="codeVignette" type="xs:string"/>
+              <xs:element name="droitsOuverts" type="xs:boolean"/>
+              <xs:element name="statutDroits" type="xs:string"/>
+              <xs:element name="dateFinDroits" type="xs:string"/>
+              <xs:element name="codeActe" type="xs:string"/>
+              <xs:element name="libelleActe" type="xs:string"/>
+              <xs:element name="tarifConventionne" type="xs:decimal"/>
+              <xs:element name="tauxRemboursement" type="xs:int"/>
+              <xs:element name="montantRembourse" type="xs:decimal"/>
+              <xs:element name="resteACharge" type="xs:decimal"/>
+              <xs:element name="message" type="xs:string"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="emettreFeuilleDeSoinsRequest">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="patientId" type="xs:string"/>
+              <xs:element name="codeActe" type="xs:string"/>
+              <xs:element name="praticien" type="xs:string"/>
+              <xs:element name="quantite" type="xs:int" minOccurs="0"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="emettreFeuilleDeSoinsResponse">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="feuille" type="tns:FeuilleDeSoins"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="consulterHistoriqueRequest">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="patientId" type="xs:string"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="consulterHistoriqueResponse">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="patientId" type="xs:string"/>
+              <xs:element name="nomComplet" type="xs:string"/>
+              <xs:element name="totalRembourse" type="xs:decimal"/>
+              <xs:element name="feuille" type="tns:FeuilleDeSoins" minOccurs="0" maxOccurs="unbounded"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="comparerGarantiesRequest">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="patientId" type="xs:string"/>
+              <xs:element name="codeActe1" type="xs:string"/>
+              <xs:element name="codeActe2" type="xs:string"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+        <xs:element name="comparerGarantiesResponse">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element name="patientId" type="xs:string"/>
+              <xs:element name="garantie1" type="tns:Garantie"/>
+              <xs:element name="garantie2" type="tns:Garantie"/>
+              <xs:element name="meilleureCouverture" type="xs:string"/>
+              <xs:element name="differenceRemboursement" type="xs:decimal"/>
+              <xs:element name="commentaire" type="xs:string"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:schema>
+  </wsdl:types>
+  <wsdl:message name="verifierDroitsCNAMRequest">
+    <wsdl:part element="tns:verifierDroitsCNAMRequest" name="verifierDroitsCNAMRequest"/>
+  </wsdl:message>
+  <wsdl:message name="verifierDroitsCNAMResponse">
+    <wsdl:part element="tns:verifierDroitsCNAMResponse" name="verifierDroitsCNAMResponse"/>
+  </wsdl:message>
+  <wsdl:message name="emettreFeuilleDeSoinsRequest">
+    <wsdl:part element="tns:emettreFeuilleDeSoinsRequest" name="emettreFeuilleDeSoinsRequest"/>
+  </wsdl:message>
+  <wsdl:message name="emettreFeuilleDeSoinsResponse">
+    <wsdl:part element="tns:emettreFeuilleDeSoinsResponse" name="emettreFeuilleDeSoinsResponse"/>
+  </wsdl:message>
+  <wsdl:message name="consulterHistoriqueRequest">
+    <wsdl:part element="tns:consulterHistoriqueRequest" name="consulterHistoriqueRequest"/>
+  </wsdl:message>
+  <wsdl:message name="consulterHistoriqueResponse">
+    <wsdl:part element="tns:consulterHistoriqueResponse" name="consulterHistoriqueResponse"/>
+  </wsdl:message>
+  <wsdl:message name="comparerGarantiesRequest">
+    <wsdl:part element="tns:comparerGarantiesRequest" name="comparerGarantiesRequest"/>
+  </wsdl:message>
+  <wsdl:message name="comparerGarantiesResponse">
+    <wsdl:part element="tns:comparerGarantiesResponse" name="comparerGarantiesResponse"/>
+  </wsdl:message>
+  <wsdl:portType name="PatientInsurancePort">
+    <wsdl:operation name="comparerGaranties">
+      <wsdl:input message="tns:comparerGarantiesRequest" name="comparerGarantiesRequest"/>
+      <wsdl:output message="tns:comparerGarantiesResponse" name="comparerGarantiesResponse"/>
+    </wsdl:operation>
+    <wsdl:operation name="consulterHistorique">
+      <wsdl:input message="tns:consulterHistoriqueRequest" name="consulterHistoriqueRequest"/>
+      <wsdl:output message="tns:consulterHistoriqueResponse" name="consulterHistoriqueResponse"/>
+    </wsdl:operation>
+    <wsdl:operation name="emettreFeuilleDeSoins">
+      <wsdl:input message="tns:emettreFeuilleDeSoinsRequest" name="emettreFeuilleDeSoinsRequest"/>
+      <wsdl:output message="tns:emettreFeuilleDeSoinsResponse" name="emettreFeuilleDeSoinsResponse"/>
+    </wsdl:operation>
+    <wsdl:operation name="verifierDroitsCNAM">
+      <wsdl:input message="tns:verifierDroitsCNAMRequest" name="verifierDroitsCNAMRequest"/>
+      <wsdl:output message="tns:verifierDroitsCNAMResponse" name="verifierDroitsCNAMResponse"/>
+    </wsdl:operation>
+  </wsdl:portType>
+  <wsdl:binding name="PatientInsurancePortSoap11" type="tns:PatientInsurancePort">
+    <soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/>
+    <wsdl:operation name="comparerGaranties">
+      <soap:operation soapAction=""/>
+      <wsdl:input name="comparerGarantiesRequest"><soap:body use="literal"/></wsdl:input>
+      <wsdl:output name="comparerGarantiesResponse"><soap:body use="literal"/></wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="consulterHistorique">
+      <soap:operation soapAction=""/>
+      <wsdl:input name="consulterHistoriqueRequest"><soap:body use="literal"/></wsdl:input>
+      <wsdl:output name="consulterHistoriqueResponse"><soap:body use="literal"/></wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="emettreFeuilleDeSoins">
+      <soap:operation soapAction=""/>
+      <wsdl:input name="emettreFeuilleDeSoinsRequest"><soap:body use="literal"/></wsdl:input>
+      <wsdl:output name="emettreFeuilleDeSoinsResponse"><soap:body use="literal"/></wsdl:output>
+    </wsdl:operation>
+    <wsdl:operation name="verifierDroitsCNAM">
+      <soap:operation soapAction=""/>
+      <wsdl:input name="verifierDroitsCNAMRequest"><soap:body use="literal"/></wsdl:input>
+      <wsdl:output name="verifierDroitsCNAMResponse"><soap:body use="literal"/></wsdl:output>
+    </wsdl:operation>
+  </wsdl:binding>
+  <wsdl:service name="PatientInsurancePortService">
+    <wsdl:port binding="tns:PatientInsurancePortSoap11" name="PatientInsurancePortSoap11">
+      <soap:address location="http://localhost:8083/ws"/>
+    </wsdl:port>
+  </wsdl:service>
+</wsdl:definitions>

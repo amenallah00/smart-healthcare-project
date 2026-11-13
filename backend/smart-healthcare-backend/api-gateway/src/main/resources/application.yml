@@ -1,0 +1,58 @@
+server:
+  port: 8085
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      # CORS centralise : le client Angular (http://localhost:4200) parle uniquement a la gateway
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins:
+              - "http://localhost:4200"
+              - "http://localhost"
+            allowedMethods: "*"
+            allowedHeaders: "*"
+            maxAge: 3600
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_UNIQUE
+      routes:
+        # Service 2 - REST : /api/portal/rendez-vous  ->  portal:/api/rendez-vous
+        - id: portal-rest
+          uri: ${PORTAL_URL:http://localhost:8082}
+          predicates:
+            - Path=/api/portal/**
+          filters:
+            - RewritePath=/api/portal/(?<segment>.*), /api/$\{segment}
+
+        # Service 1 - SOAP : /api/insurance/ws  ->  insurance:/ws   (WSDL : /api/insurance/ws/patient-insurance.wsdl)
+        - id: insurance-soap
+          uri: ${INSURANCE_URL:http://localhost:8083}
+          predicates:
+            - Path=/api/insurance/**
+          filters:
+            - StripPrefix=2
+
+        # Service 3 - GraphQL : /api/dashboard/graphql  ->  dashboard:/graphql
+        - id: dashboard-graphql
+          uri: ${DASHBOARD_URL:http://localhost:8086}
+          predicates:
+            - Path=/api/dashboard/**
+          filters:
+            - StripPrefix=2
+
+        # Orchestrateur + passerelle gRPC (Service 4) : /api/orchestrator/workflow/...  ->  orchestrator:/workflow/...
+        - id: orchestrator
+          uri: ${ORCHESTRATOR_URL:http://localhost:8084}
+          predicates:
+            - Path=/api/orchestrator/**
+          filters:
+            - StripPrefix=2
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway

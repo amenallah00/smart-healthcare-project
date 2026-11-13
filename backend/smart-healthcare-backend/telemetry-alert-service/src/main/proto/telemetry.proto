@@ -1,0 +1,84 @@
+syntax = "proto3";
+
+package smarthealthcare.telemetry.v1;
+
+option java_multiple_files = true;
+option java_package = "tn.smarthealthcare.telemetry.grpc";
+option java_outer_classname = "TelemetryProto";
+
+// ============================================================
+//  Service 4 - Telemetrie medicale & alertes urgence temps reel
+// ============================================================
+service TelemetryService {
+  // Streaming bidirectionnel : le capteur IoT envoie ses constantes en continu,
+  // la centrale repond a chaque mesure par un accuse (OK / alerte detectee).
+  rpc StreamVitals(stream VitalSigns) returns (stream VitalAck);
+
+  // Server-streaming : la centrale (orchestrateur, tableau de bord) s'abonne
+  // et recoit immediatement chaque alerte prioritaire.
+  rpc SubscribeAlerts(SubscribeRequest) returns (stream EmergencyAlert);
+
+  // Unary : derniere mesure connue d'un patient.
+  rpc GetLastVitals(PatientRef) returns (VitalSigns);
+
+  // Unary : historique recent des alertes.
+  rpc GetRecentAlerts(RecentAlertsRequest) returns (RecentAlertsResponse);
+}
+
+enum Severity {
+  SEVERITY_UNSPECIFIED = 0;
+  SEVERITY_MODERATE = 1;
+  SEVERITY_HIGH = 2;
+  SEVERITY_CRITICAL = 3;
+}
+
+// Une mesure biometrique. Une valeur a 0 signifie "non mesuree".
+message VitalSigns {
+  string patient_id = 1;
+  string sensor_id = 2;
+  int64 timestamp_ms = 3;
+  int32 heart_rate = 4;     // bpm
+  int32 spo2 = 5;           // %
+  double temperature = 6;   // degres Celsius
+  int32 systolic = 7;       // mmHg
+  int32 diastolic = 8;      // mmHg
+  bool fall_detected = 9;
+}
+
+message VitalAck {
+  string patient_id = 1;
+  int64 timestamp_ms = 2;
+  bool alert_raised = 3;
+  Severity severity = 4;
+  string status = 5;        // "OK" ou type d'alerte
+}
+
+message EmergencyAlert {
+  string alert_id = 1;
+  string patient_id = 2;
+  string type = 3;          // CRISE_CARDIAQUE, DETRESSE_RESPIRATOIRE, CHUTE, ...
+  Severity severity = 4;
+  string message = 5;
+  double measured_value = 6;
+  string unit = 7;
+  int64 timestamp_ms = 8;
+  VitalSigns snapshot = 9;  // mesure ayant declenche l'alerte
+}
+
+message PatientRef {
+  string patient_id = 1;
+}
+
+message SubscribeRequest {
+  string subscriber_id = 1;
+  Severity min_severity = 2;   // n'envoyer que les alertes >= ce niveau
+}
+
+message RecentAlertsRequest {
+  string patient_id = 1;       // vide = tous les patients
+  int32 limit = 2;
+}
+
+message RecentAlertsResponse {
+  repeated EmergencyAlert alerts = 1;
+}

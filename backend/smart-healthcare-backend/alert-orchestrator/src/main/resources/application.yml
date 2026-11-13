@@ -1,0 +1,25 @@
+spring:
+  application:
+    name: alert-orchestrator
+
+server:
+  port: 8084
+
+# URL des services (surchargees par docker-compose via variables d'environnement)
+orchestrator:
+  insurance-url: ${INSURANCE_URL:http://localhost:8083}
+  portal-url: ${PORTAL_URL:http://localhost:8082}
+  dashboard-url: ${DASHBOARD_URL:http://localhost:8086}
+  telemetry-host: ${TELEMETRY_GRPC_HOST:localhost}
+  telemetry-port: ${TELEMETRY_GRPC_PORT:9091}
+  telemetry-http-url: ${TELEMETRY_HTTP_URL:http://localhost:8087}
+  # Severite minimale declenchant le workflow : MODERATE | HIGH | CRITICAL
+  min-severity: ${MIN_SEVERITY:HIGH}
+  # Acte de nomenclature CNAM utilise pour une consultation d'urgence
+  urgent-act-code: ${URGENT_ACT_CODE:UR}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

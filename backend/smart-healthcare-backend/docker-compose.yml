@@ -1,0 +1,64 @@
+# Lancement complet :  docker compose up --build
+# Avec le capteur IoT virtuel :  docker compose --profile sim up --build
+name: smart-healthcare
+
+services:
+  # ---------- Service 1 : SOAP ----------
+  patient-insurance-service:
+    build: ./patient-insurance-service
+    ports: ["8083:8083"]
+
+  # ---------- Service 2 : REST ----------
+  patient-portal-service:
+    build: ./patient-portal-service
+    ports: ["8082:8082"]
+
+  # ---------- Service 3 : GraphQL ----------
+  medical-dashboard-service:
+    build: ./medical-dashboard-service
+    ports: ["8086:8086"]
+
+  # ---------- Service 4 : gRPC ----------
+  telemetry-alert-service:
+    build: ./telemetry-alert-service
+    ports:
+      - "9091:9091"   # gRPC
+      - "8087:8087"   # supervision HTTP
+
+  # ---------- Orchestrateur (Partie A) ----------
+  alert-orchestrator:
+    build: ./alert-orchestrator
+    ports: ["8084:8084"]
+    environment:
+      INSURANCE_URL: http://patient-insurance-service:8083
+      PORTAL_URL: http://patient-portal-service:8082
+      DASHBOARD_URL: http://medical-dashboard-service:8086
+      TELEMETRY_GRPC_HOST: telemetry-alert-service
+      TELEMETRY_GRPC_PORT: "9091"
+      TELEMETRY_HTTP_URL: http://telemetry-alert-service:8087
+    depends_on:
+      - patient-insurance-service
+      - patient-portal-service
+      - medical-dashboard-service
+      - telemetry-alert-service
+
+  # ---------- API Gateway (point d'entree unique) ----------
+  api-gateway:
+    build: ./api-gateway
+    ports: ["8085:8085"]
+    environment:
+      PORTAL_URL: http://patient-portal-service:8082
+      INSURANCE_URL: http://patient-insurance-service:8083
+      DASHBOARD_URL: http://medical-dashboard-service:8086
+      ORCHESTRATOR_URL: http://alert-orchestrator:8084
+    depends_on:
+      - alert-orchestrator
+
+
+  # ---------- Capteur IoT virtuel (optionnel) ----------
+  sensor-simulator:
+    build: ./iot-sensor-simulator
+    profiles: ["sim"]
+    command: ["--patient", "PAT-001", "--scenario", "cardiac", "--anomaly-after", "15"]
+    depends_on:
+      - telemetry-alert-service

@@ -1,0 +1,164 @@
+# ============================================================
+#  Service 3 - Tableau de bord medical & consolidation de sante
+#  Schema GraphQL (SDL)
+# ============================================================
+
+enum NiveauRisque { FAIBLE MODERE ELEVE CRITIQUE }
+
+type Query {
+  "Fiche patient : le client choisit exactement les champs et sous-objets dont il a besoin."
+  patient(id: ID!): Patient
+  "Filtrage dynamique : tous les filtres sont optionnels et cumulables."
+  patients(service: String, pathologie: String, niveauRisque: NiveauRisque): [Patient!]!
+  "Liste des services hospitaliers."
+  services: [String!]!
+  alertesRecentes(limit: Int = 10, nonTraiteesSeulement: Boolean = false): [Alerte!]!
+  ficheIntervention(id: ID!): FicheIntervention
+  fichesInterventions(limit: Int = 10): [FicheIntervention!]!
+  statistiques: Statistiques!
+}
+
+type Mutation {
+  enregistrerConstante(input: ConstanteInput!): ConstanteVitale!
+  enregistrerAlerte(input: AlerteInput!): Alerte!
+  traiterAlerte(id: ID!): Alerte!
+  creerFicheIntervention(input: FicheInterventionInput!): FicheIntervention!
+}
+
+type Patient {
+  id: ID!
+  nom: String!
+  prenom: String!
+  nomComplet: String!
+  age: Int!
+  sexe: String
+  service: String!
+  pathologie: String
+  niveauRisque: NiveauRisque!
+  adresse: String
+  telephone: String
+  "Dernieres constantes vitales (la plus recente en premier)."
+  constantes(limit: Int = 5): [ConstanteVitale!]!
+  derniereConstante: ConstanteVitale
+  alertes(limit: Int = 5, nonTraiteesSeulement: Boolean = false): [Alerte!]!
+  "Traitements en cours (ou tous si enCours = false)."
+  traitements(enCours: Boolean = true): [Traitement!]!
+  "Historique de soins, filtrable par type."
+  soins(limit: Int = 10, type: String): [Soin!]!
+  "Agregation a la demande : evite de transferer tout l'historique."
+  resumeSoins: ResumeSoins!
+}
+
+type ConstanteVitale {
+  id: ID!
+  mesureLe: String!
+  frequenceCardiaque: Int
+  spo2: Int
+  temperature: Float
+  tensionSystolique: Int
+  tensionDiastolique: Int
+}
+
+type Alerte {
+  id: ID!
+  patient: Patient!
+  type: String!
+  gravite: String!
+  message: String
+  valeur: Float
+  unite: String
+  creeLe: String!
+  traitee: Boolean!
+}
+
+type Traitement {
+  id: ID!
+  medicament: String!
+  posologie: String
+  debut: String
+  fin: String
+}
+
+type Soin {
+  id: ID!
+  date: String!
+  type: String!
+  description: String
+  praticien: String
+}
+
+type ResumeSoins {
+  total: Int!
+  derniereDate: String
+  parType: [Compte!]!
+}
+
+type Compte {
+  libelle: String!
+  nombre: Int!
+}
+
+type Statistiques {
+  totalPatients: Int!
+  alertesNonTraitees: Int!
+  parNiveauRisque: [Compte!]!
+  parService: [Compte!]!
+}
+
+"Fiche d'intervention d'urgence consolidee par l'orchestrateur (gRPC + SOAP + REST)."
+type FicheIntervention {
+  id: ID!
+  patient: Patient!
+  alerteType: String!
+  gravite: String!
+  valeurMesuree: Float
+  unite: String
+  statut: String!
+  priseEnChargeCnam: Boolean
+  tauxRemboursement: Int
+  feuilleSoinsNumero: String
+  rendezVousId: Int
+  medecinAssigne: String
+  creneauDateHeure: String
+  ambulanceDispatchee: Boolean!
+  ambulanceImmatriculation: String
+  ambulanceEta: Int
+  recommandations: String
+  creeLe: String!
+}
+
+input ConstanteInput {
+  patientId: ID!
+  frequenceCardiaque: Int
+  spo2: Int
+  temperature: Float
+  tensionSystolique: Int
+  tensionDiastolique: Int
+}
+
+input AlerteInput {
+  patientId: ID!
+  type: String!
+  gravite: String!
+  message: String
+  valeur: Float
+  unite: String
+}
+
+input FicheInterventionInput {
+  patientId: ID!
+  alerteType: String!
+  gravite: String!
+  valeurMesuree: Float
+  unite: String
+  priseEnChargeCnam: Boolean
+  tauxRemboursement: Int
+  feuilleSoinsNumero: String
+  rendezVousId: Int
+  medecinAssigne: String
+  creneauDateHeure: String
+  ambulanceDispatchee: Boolean
+  ambulanceImmatriculation: String
+  ambulanceEta: Int
+  recommandations: String
+}
