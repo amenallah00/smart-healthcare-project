@@ -8,7 +8,8 @@ import { PortalService } from '../core/portal.service';
 import { ToastService } from '../core/toast.service';
 import { Level, hrLevel, spo2Level, sysLevel, tempLevel, timeLabel } from '../core/util';
 import { WorkflowService } from '../core/workflow.service';
-import { Avatar, Icon, LineChart } from '../ui/components';
+import { AuthService } from '../core/auth.service';
+import { Avatar, Icon, LineChart, Overlay } from '../ui/components';
 
 type StageState = 'pending' | 'running' | 'success' | 'failed' | 'skipped';
 interface Stage { proto: WorkflowStep['protocol']; steps: WorkflowStep[]; state: StageState; ms: number; }
@@ -20,7 +21,7 @@ interface Scenario { emoji: string; label: string; desc: string; type: string; s
 /** Partie A : alertes gRPC en direct + workflow d'orchestration gRPC -> SOAP -> REST -> GraphQL. */
 @Component({
   selector: 'app-emergency',
-  imports: [FormsModule, DatePipe, Icon, Avatar, LineChart],
+  imports: [FormsModule, DatePipe, Icon, Avatar, LineChart, Overlay],
   template: `
     <div class="page-head">
       <div><h1>Urgences temps réel</h1><p class="sub">Une alerte capteur déclenche automatiquement la prise en charge · <span class="pill proto p-gRPC">gRPC</span></p></div>
@@ -32,11 +33,11 @@ interface Scenario { emoji: string; label: string; desc: string; type: string; s
     <div class="card">
       <div class="card-head">
         <h2>Moniteur du capteur</h2><span class="muted small">(gRPC · GetLastVitals toutes les 2 s)</span><span class="spacer"></span>
-        <div class="row" style="gap:.4rem">
+        <select class="input" style="min-width:220px" [ngModel]="patientId()" (ngModelChange)="patientId.set($event)">
           @for (p of patients(); track p.id) {
-            <button class="chip" [class.on]="patientId() === p.id" (click)="patientId.set(p.id)" style="padding:.25rem .7rem .25rem .25rem"><app-avatar [name]="p.prenom + ' ' + p.nom" [size]="24" /> {{ p.id }}</button>
+            <option [value]="p.id">{{ p.prenom }} {{ p.nom }} ({{ p.id }})</option>
           }
-        </div>
+        </select>
       </div>
       @if (last(); as v) {
         <div class="row" style="margin-bottom:.8rem"><span class="pill" [class.ok]="active()" [class.warn]="!active()"><i class="spinner" style="width:8px;height:8px;border-width:2px"></i> {{ active() ? 'Capteur actif' : 'Pas de nouvelle mesure' }}</span></div>
@@ -47,7 +48,7 @@ interface Scenario { emoji: string; label: string; desc: string; type: string; s
           <div class="tile lvl-{{ v.fallDetected ? 'bad' : sy(v.systolic) }}"><div class="lbl">{{ v.fallDetected ? 'Chute détectée' : 'Tension' }}</div><div class="val">{{ v.fallDetected ? '⚠' : v.systolic + '/' + v.diastolic }}</div></div>
         </div>
         <div class="grid g2 mt"><div><h3>FC (bpm)</h3><app-line-chart [values]="hrSeries()" [labels]="labels()" color="#ef4444" unit="bpm" [height]="130" [refLine]="120" /></div>
-          <div><h3>SpO₂ (%)</h3><app-line-chart [values]="spSeries()" [labels]="labels()" color="#2563eb" unit="%" [height]="130" [refLine]="90" /></div></div>
+          <div><h3>SpO₂ (%)</h3><app-line-chart [values]="spSeries()" [labels]="labels()" color="#f59e0b" unit="%" [height]="130" [refLine]="90" /></div></div>
       } @else {
         <div class="empty"><div class="big">📡</div>Aucune mesure reçue pour <b>{{ patientId() }}</b>.<div class="small mt-s">Lancez le capteur virtuel :<br /><code>python sensor_simulator.py --host localhost:9091 --patient {{ patientId() }} --scenario cardiac --anomaly-after 10</code></div></div>
       }
@@ -81,8 +82,20 @@ interface Scenario { emoji: string; label: string; desc: string; type: string; s
     <!-- ===================== Pipeline ===================== -->
     <div class="card mt">
       <div class="card-head"><h2>Exécution du workflow</h2>
-        @if (current(); as e) { <span class="pill st-{{ e.status }}">{{ e.status }}</span><span class="muted small">#{{ e.id }} · {{ e.alert.type }} · {{ e.alert.patientId }}@if (elapsed(e) !== null) { · {{ elapsed(e) }} ms }</span> }
+        @if (current(); as e) {
+          <span class="pill st-{{ e.status }}">{{ e.status }}</span>
+          <span class="pill" [class.warn]="!e.acknowledgementStatus || e.acknowledgementStatus === 'PENDING'" [class.ok]="e.acknowledgementStatus === 'CLOSED'">
+            {{ e.acknowledgementStatus === 'CLOSED' ? 'Clôturée ✓' : e.acknowledgementStatus === 'IN_PROGRESS' ? 'Prise en charge' : 'En attente médecin' }}
+          </span>
+          <span class="muted small">#{{ e.id }} · {{ e.alert.type }} · {{ e.alert.patientId }}@if (elapsed(e) !== null) { · {{ elapsed(e) }} ms }</span>
+        }
         <span class="spacer"></span>
+        @if (current(); as e) {
+          @if (e.acknowledgementStatus !== 'CLOSED') {
+            <button class="btn soft sm" (click)="openAck(e, 'IN_PROGRESS')">🩺 Prendre en charge</button>
+            <button class="btn sm" (click)="openAck(e, 'CLOSED')">✅ Clôturer l'alerte</button>
+          }
+        }
         @if (wf.executions().length > 1) {
           <select class="input" style="min-width:0" [ngModel]="selectedId()" (ngModelChange)="selectedId.set($event)">
             @for (e of wf.executions(); track e.id) { <option [value]="e.id">{{ e.startedAt | date: 'HH:mm:ss' }} — {{ e.alert.type }} ({{ e.alert.patientId }})</option> }
@@ -108,6 +121,16 @@ interface Scenario { emoji: string; label: string; desc: string; type: string; s
             </li>
           }
         </ul>
+        @if (current()?.medicalNotes || current()?.acknowledgedBy) {
+          <div class="alert-box okb mt">
+            <app-icon name="check" />
+            <div>
+              <b>Compte-rendu médical ({{ current()?.acknowledgedBy }})</b>
+              @if (current()?.acknowledgedAt) { <span class="muted tiny"> · {{ current()?.acknowledgedAt | date: 'dd/MM HH:mm' }}</span> }
+              <div>{{ current()?.medicalNotes || 'Alerte prise en charge.' }}</div>
+            </div>
+          </div>
+        }
       } @else { <div class="empty"><div class="big">⚙️</div>Aucune exécution. Déclenchez un scénario ci-dessus.</div> }
     </div>
 
@@ -144,13 +167,67 @@ interface Scenario { emoji: string; label: string; desc: string; type: string; s
           </div>
         </div>
       </div>
-    }`,
+    }
+
+    <!-- ===================== Notifications multi-canaux ===================== -->
+    <div class="card mt">
+      <div class="card-head">
+        <h2>Notifications d'urgence émises</h2>
+        <span class="muted small">(SMS · Email · Webhook automatique)</span>
+        <span class="spacer"></span>
+        <button class="btn soft sm" (click)="loadNotifications()"><app-icon name="activity" [size]="14" /> Actualiser</button>
+      </div>
+      <div class="grid g3 mt-s">
+        @for (n of notifications(); track n.id) {
+          <div class="card flat" style="border-left: 4px solid var(--accent); padding: 0.8rem">
+            <div class="row" style="margin-bottom: 0.4rem">
+              <span class="pill" [class.proto]="true" [class.p-gRPC]="n.channel === 'SMS'" [class.p-REST]="n.channel === 'EMAIL'" [class.p-GraphQL]="n.channel === 'WEBHOOK'">{{ n.channel }}</span>
+              <span class="pill sev-{{ n.severity }}">{{ n.severity }}</span>
+              <span class="spacer"></span>
+              <span class="muted tiny">{{ n.timestamp | date: 'HH:mm:ss' }}</span>
+            </div>
+            <div class="small"><b>Destinataire :</b> {{ n.recipient }}</div>
+            <div class="small" style="margin-top: 0.3rem"><b>Objet :</b> {{ n.subject }}</div>
+            <div class="small muted" style="margin-top: 0.3rem; font-size: 0.78rem; background: var(--bg-soft, #f8fafc); padding: 0.4rem; border-radius: 4px">{{ n.content }}</div>
+          </div>
+        } @empty {
+          <div class="empty col-span-3" style="padding: 1.5rem">
+            <div class="big">📲</div>
+            Aucune notification émise pour le moment. Déclenchez un scénario ci-dessus.
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- ===================== Modal Acquittement / Compte-rendu ===================== -->
+    <app-overlay kind="modal" [open]="!!ackTarget()" (closed)="ackTarget.set(null)">
+      @if (ackTarget(); as target) {
+        <h2>{{ ackStatus() === 'CLOSED' ? "Clôturer l'alerte" : "Prendre en charge l'alerte" }}</h2>
+        <p class="muted small mt-s">{{ target.alert.type }} · Patient {{ target.alert.patientId }}</p>
+        <label class="field mt">Compte-rendu / Notes d'intervention médicale
+          <textarea rows="4" [(ngModel)]="ackNotes" name="ackNotes" placeholder="Observation clinique, traitement administré, orientation…"></textarea>
+        </label>
+        <div class="row mt" style="justify-content:flex-end">
+          <button class="btn soft" (click)="ackTarget.set(null)">Annuler</button>
+          <button class="btn" [disabled]="ackSaving()" (click)="submitAck()">
+            @if (ackSaving()) { <span class="spinner"></span> } Confirmer
+          </button>
+        </div>
+      }
+    </app-overlay>
+  `,
 })
 export class Emergency {
   wf = inject(WorkflowService);
   private portal = inject(PortalService);
+  private auth = inject(AuthService);
   private toast = inject(ToastService);
   private destroyRef = inject(DestroyRef);
+
+  ackTarget = signal<WorkflowExecution | null>(null);
+  ackStatus = signal<'IN_PROGRESS' | 'CLOSED'>('IN_PROGRESS');
+  ackNotes = '';
+  ackSaving = signal(false);
 
   /** Pre-selection via /urgences?patient=PAT-001 */
   patient = input<string | undefined>();
@@ -169,6 +246,7 @@ export class Emergency {
   error = signal('');
   selectedId = signal('');
   stageFilter = signal<string>('');
+  notifications = signal<any[]>([]);
 
   // moniteur
   history = signal<{ t: string; v: Vitals }[]>([]);
@@ -221,6 +299,14 @@ export class Emergency {
     interval(2000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.poll());
     // la pastille "non lues" reste a zero tant que la page est ouverte
     effect(() => { this.wf.alerts(); this.wf.unread.set(0); });
+    this.loadNotifications();
+  }
+
+  loadNotifications(): void {
+    this.wf.getNotifications().subscribe({
+      next: (list) => this.notifications.set(list),
+      error: () => undefined
+    });
   }
 
   private poll(): void {
@@ -242,10 +328,34 @@ export class Emergency {
       next: (e) => {
         this.running.set(false); this.selectedId.set(e.id);
         this.wf.executions.update((l) => [e, ...l.filter((x) => x.id !== e.id)]);
+        this.loadNotifications();
         if (e.status === 'COMPLETED') this.toast.success('Prise en charge terminée', 'Fiche d\'intervention publiée');
         else this.toast.warn('Prise en charge ' + e.status, 'Une étape a échoué — voir le détail');
       },
       error: (e) => { this.running.set(false); this.error.set('Orchestrateur indisponible : ' + (e.message ?? e.status)); },
+    });
+  }
+
+  openAck(e: WorkflowExecution, status: 'IN_PROGRESS' | 'CLOSED'): void {
+    this.ackTarget.set(e);
+    this.ackStatus.set(status);
+    this.ackNotes = e.medicalNotes ?? '';
+  }
+
+  submitAck(): void {
+    const target = this.ackTarget(); if (!target) return;
+    this.ackSaving.set(true);
+    const doctorName = this.auth.currentUser()?.fullName || 'Dr. Sonia Ben Ali';
+    this.wf.acknowledge(target.id, { status: this.ackStatus(), doctorName, medicalNotes: this.ackNotes }).subscribe({
+      next: () => {
+        this.ackSaving.set(false);
+        this.ackTarget.set(null);
+        this.toast.success(
+          this.ackStatus() === 'CLOSED' ? 'Alerte clôturée' : 'Alerte prise en charge',
+          `Compte-rendu enregistré par ${doctorName}`
+        );
+      },
+      error: (e) => { this.ackSaving.set(false); this.toast.error('Erreur', e.message); },
     });
   }
 

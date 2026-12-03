@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, tap } from 'rxjs';
 import { API_URL } from './config';
 import { AlertEvent, Vitals, WorkflowExecution } from './models';
 import { ToastService } from './toast.service';
@@ -44,6 +44,12 @@ export class WorkflowService {
     });
   }
 
+  disconnect(): void {
+    this.source?.close();
+    this.source = undefined;
+    this.connected.set(false);
+  }
+
   loadExecutions(): void {
     this.http.get<WorkflowExecution[]>(`${this.base}/executions`).subscribe({
       next: (l) => this.executions.set(l),
@@ -61,5 +67,17 @@ export class WorkflowService {
 
   recentAlerts(patientId = '', limit = 20): Observable<AlertEvent[]> {
     return this.http.get<AlertEvent[]>(`${this.base}/telemetry/alerts`, { params: { patientId, limit } });
+  }
+
+  getNotifications(): Observable<any[]> {
+    return this.http.get<any[]>(`${this.base}/notifications`);
+  }
+
+  acknowledge(id: string, body: { status: 'IN_PROGRESS' | 'CLOSED'; doctorName: string; medicalNotes?: string }): Observable<WorkflowExecution> {
+    return this.http.post<WorkflowExecution>(`${this.base}/executions/${id}/acknowledge`, body).pipe(
+      tap((updated) => {
+        this.executions.update((list) => list.map((x) => (x.id === updated.id ? updated : x)));
+      })
+    );
   }
 }

@@ -5,27 +5,49 @@ import { InsuranceService } from '../core/insurance.service';
 import { Comparaison, DroitsCnam, FeuilleSoins, Historique, Patient, SoapExchange } from '../core/models';
 import { PortalService } from '../core/portal.service';
 import { ToastService } from '../core/toast.service';
-import { Avatar, Gauge, Icon } from '../ui/components';
+import { AuthService } from '../core/auth.service';
+import { downloadFeuilleSoinsPdf } from '../core/pdf.util';
+import { Avatar, Gauge, Icon, Overlay } from '../ui/components';
 
 type Op = 'droits' | 'feuille' | 'histo' | 'compare';
 
 /** Service 1 (SOAP) : droits CNAM, feuilles de soins certifiees, historique, comparaison de garanties. */
 @Component({
   selector: 'app-insurance',
-  imports: [FormsModule, DatePipe, Icon, Avatar, Gauge],
+  imports: [FormsModule, DatePipe, Icon, Avatar, Gauge, Overlay],
   template: `
     <div class="page-head">
       <div><h1>Assurance maladie (CNAM)</h1><p class="sub">Système institutionnel certifié · <span class="pill proto p-SOAP">SOAP</span></p></div>
+      <span class="spacer"></span>
+      @if (!auth.isPatient()) {
+        <button class="btn dark" (click)="patientModalOpen.set(true)">
+          <app-icon name="user" [size]="16" /> Liste des patients ({{ patients().length }})
+        </button>
+      }
     </div>
 
     <div class="grid g-side">
       <div class="card">
-        <div class="card-head"><h2>1. Patient</h2></div>
-        <div class="row" style="gap:.5rem">
-          @for (p of patients(); track p.id) {
-            <button class="chip" [class.on]="patientId() === p.id" (click)="patientId.set(p.id)" style="padding:.3rem .8rem .3rem .3rem"><app-avatar [name]="p.prenom + ' ' + p.nom" [size]="26" /> {{ p.prenom }} {{ p.nom }}</button>
+        @if (!auth.isPatient()) {
+          <div class="card-head">
+            <h2>1. Assuré sélectionné</h2>
+            <span class="spacer"></span>
+            <button class="btn soft sm" (click)="patientModalOpen.set(true)">Changer</button>
+          </div>
+          @if (selectedPatient(); as sp) {
+            <div class="row" style="padding:.7rem 1rem;background:var(--surface-2);border-radius:12px;border:1px solid var(--border)">
+              <app-avatar [name]="sp.prenom + ' ' + sp.nom" [size]="34" />
+              <div><b>{{ sp.prenom }} {{ sp.nom }}</b><div class="muted tiny">ID : {{ sp.id }}</div></div>
+            </div>
+          } @else {
+            <div class="muted small">Patient : <b>{{ patientId() }}</b></div>
           }
-        </div>
+        } @else {
+          <div class="alert-box okb" style="margin-bottom: 1rem">
+            <app-icon name="user" />
+            <div>Dossier assuré connecté : <b>{{ patientId() }}</b> (Vos droits & feuilles de soins sont vérifiés pour votre compte personnel)</div>
+          </div>
+        }
         <div class="card-head mt"><h2>2. Acte médical</h2><span class="muted small">taux de base · tarif conventionné</span></div>
         <div class="row" style="gap:.5rem">
           @for (a of actes; track a.code) {
@@ -89,7 +111,7 @@ type Op = 'droits' | 'feuille' | 'histo' | 'compare';
         <div class="row"><span>Reste à charge</span><span class="spacer"></span><b>{{ f.resteACharge }} TND</b></div>
         <div class="divider"></div>
         <div class="tiny muted">Signature SHA-256</div><code style="word-break:break-all;font-size:.72rem">{{ f.signature }}</code>
-        <div class="row mt"><button class="btn soft sm" (click)="copyText(f.signature)"><app-icon name="copy" [size]="14" /> Copier la signature</button><button class="btn soft sm no-print" (click)="print()"><app-icon name="print" [size]="14" /> Imprimer</button></div>
+        <div class="row mt"><button class="btn soft sm" (click)="copyText(f.signature)"><app-icon name="copy" [size]="14" /> Copier la signature</button><button class="btn sm no-print" (click)="downloadPdf(f)"><app-icon name="file" [size]="14" /> Télécharger PDF (QR)</button><button class="btn soft sm no-print" (click)="print()"><app-icon name="print" [size]="14" /> Imprimer</button></div>
       </div>
     }
 
@@ -97,11 +119,11 @@ type Op = 'droits' | 'feuille' | 'histo' | 'compare';
       <div class="card mt">
         <div class="card-head"><h2>Historique certifié — {{ h.nomComplet }}</h2><span class="spacer"></span><span class="pill ok">Total remboursé : {{ h.totalRembourse }} TND</span></div>
         <table>
-          <thead><tr><th>N°</th><th>Date</th><th>Acte</th><th>Praticien</th><th>Taux</th><th>Remboursé</th><th>Statut</th></tr></thead>
+          <thead><tr><th>N°</th><th>Date</th><th>Acte</th><th>Praticien</th><th>Taux</th><th>Remboursé</th><th>Statut</th><th>PDF</th></tr></thead>
           <tbody>
             @for (f of h.feuilles; track f.numero) {
-              <tr><td><code>{{ f.numero }}</code></td><td>{{ f.dateSoins | date: 'dd/MM/yyyy' }}</td><td><b>{{ f.codeActe }}</b> <span class="muted small">{{ f.libelleActe }}</span></td><td>{{ f.praticien }}</td><td>{{ f.tauxApplique }} %</td><td>{{ f.montantRembourse }} TND</td><td><span class="pill st-{{ f.statut }}">{{ f.statut }}</span></td></tr>
-            } @empty { <tr><td colspan="7" class="empty">Aucune feuille de soins.</td></tr> }
+              <tr><td><code>{{ f.numero }}</code></td><td>{{ f.dateSoins | date: 'dd/MM/yyyy' }}</td><td><b>{{ f.codeActe }}</b> <span class="muted small">{{ f.libelleActe }}</span></td><td>{{ f.praticien }}</td><td>{{ f.tauxApplique }} %</td><td>{{ f.montantRembourse }} TND</td><td><span class="pill st-{{ f.statut }}">{{ f.statut }}</span></td><td><button class="btn soft sm" (click)="downloadPdf(f)">📄 PDF</button></td></tr>
+            } @empty { <tr><td colspan="8" class="empty">Aucune feuille de soins.</td></tr> }
           </tbody>
         </table>
       </div>
@@ -122,12 +144,35 @@ type Op = 'droits' | 'feuille' | 'histo' | 'compare';
         </div>
         <p class="mt small">{{ c.commentaire }} — écart de remboursement : <b>{{ c.differenceRemboursement }} TND</b></p>
       </div>
-    }`,
+    }
+
+    <app-overlay kind="modal" [open]="patientModalOpen()" (closed)="patientModalOpen.set(false)">
+      <div class="row" style="justify-content:space-between; margin-bottom:1rem">
+        <h2>Liste des patients assurés</h2>
+        <input class="input" [ngModel]="patientSearch()" (ngModelChange)="patientSearch.set($event)" placeholder="Rechercher…" style="min-width:200px" />
+      </div>
+      <div style="max-height:55vh; overflow-y:auto; border:1px solid var(--border); border-radius:12px">
+        <table>
+          <thead><tr><th>Patient</th><th>ID</th><th>Groupe</th><th></th></tr></thead>
+          <tbody>
+            @for (p of filteredPatients(); track p.id) {
+              <tr class="click" [class.sel]="patientId() === p.id" (click)="patientId.set(p.id); patientModalOpen.set(false)">
+                <td><div class="row"><app-avatar [name]="p.prenom + ' ' + p.nom" [size]="28" /><b>{{ p.prenom }} {{ p.nom }}</b></div></td>
+                <td><code>{{ p.id }}</code></td>
+                <td><span class="pill r-CRITIQUE">{{ p.groupeSanguin || '–' }}</span></td>
+                <td><button class="btn sm" [class.soft]="patientId() !== p.id">{{ patientId() === p.id ? 'Actif' : 'Choisir' }}</button></td>
+              </tr>
+            } @empty { <tr><td colspan="4" class="empty">Aucun patient trouvé.</td></tr> }
+          </tbody>
+        </table>
+      </div>
+    </app-overlay>`,
 })
 export class Insurance {
   private api = inject(InsuranceService);
   private portal = inject(PortalService);
   private toast = inject(ToastService);
+  auth = inject(AuthService);
 
   /** Pre-selection via /assurance?patient=PAT-001 */
   patient = input<string | undefined>();
@@ -140,6 +185,14 @@ export class Insurance {
   ];
   patients = signal<Patient[]>([]);
   patientId = signal('PAT-001'); acte = signal('CS'); acte2 = signal('B50');
+  patientModalOpen = signal(false);
+  patientSearch = signal('');
+  selectedPatient = computed(() => this.patients().find((p) => p.id === this.patientId()) ?? null);
+  filteredPatients = computed(() => {
+    const q = this.patientSearch().trim().toLowerCase();
+    if (!q) return this.patients();
+    return this.patients().filter((p) => `${p.prenom} ${p.nom} ${p.id}`.toLowerCase().includes(q));
+  });
   op = signal<Op>('droits');
   loading = signal(false); error = signal('');
   droits = signal<DroitsCnam | null>(null); feuille = signal<FeuilleSoins | null>(null);
@@ -149,7 +202,18 @@ export class Insurance {
   readonly hasResult = computed(() => !!(this.droits() || this.feuille() || this.histo() || this.cmp()));
 
   constructor() {
-    this.portal.patients().subscribe({ next: (p) => this.patients.set(p), error: () => undefined });
+    this.portal.patients().subscribe({
+      next: (p) => {
+        this.patients.set(p);
+        const userPatId = this.auth.currentPatientId();
+        if (this.auth.isPatient() && userPatId) {
+          this.patientId.set(userPatId);
+        } else if (p.length && !this.patientId()) {
+          this.patientId.set(p[0].id);
+        }
+      },
+      error: () => undefined
+    });
     effect(() => { const p = this.patient(); if (p) this.patientId.set(p); });
   }
 
@@ -174,6 +238,7 @@ export class Insurance {
 
   copy(): void { const x = this.xml(); if (x) this.copyText(this.xmlTab() === 'req' ? x.req : x.res); }
   copyText(t: string): void { void navigator.clipboard?.writeText(t).then(() => this.toast.info('Copié dans le presse-papiers')); }
+  downloadPdf(f: FeuilleSoins): void { downloadFeuilleSoinsPdf(f); this.toast.success('Feuille de soins prête', 'Enregistrez en PDF depuis la fenêtre d\'impression.'); }
   print(): void { window.print(); }
 }
 

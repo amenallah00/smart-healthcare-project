@@ -61,7 +61,16 @@ export class Avatar {
   name = input('');
   size = input(40);
   ini = computed(() => initials(this.name()));
-  bg = computed(() => { const h = hue(this.name()); return `linear-gradient(135deg, hsl(${h} 70% 52%), hsl(${(h + 40) % 360} 70% 42%))`; });
+  bg = computed(() => {
+    const palette = [
+      'linear-gradient(135deg, #0c0c0f, #d97706)',
+      'linear-gradient(135deg, #f59e0b, #ea580c)',
+      'linear-gradient(135deg, #18181b, #b45309)',
+      'linear-gradient(135deg, #ea580c, #c2410c)',
+      'linear-gradient(135deg, #d97706, #92400e)',
+    ];
+    return palette[hue(this.name()) % palette.length];
+  });
 }
 
 // ---------------------------------------------------------------- Overlay (tiroir lateral ou modale)

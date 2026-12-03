@@ -15,24 +15,27 @@ import { Avatar, CountUp, Donut, Icon, Segment } from '../ui/components';
   imports: [RouterLink, DatePipe, Icon, CountUp, Donut, Avatar],
   template: `
     <section class="hero">
-      <h1>Plateforme d'hôpital connecté</h1>
-      <p>Quatre protocoles (SOAP, REST, GraphQL, gRPC) orchestrés pour réagir en quelques secondes à une alerte médicale à domicile.</p>
+      <div class="row" style="margin-bottom: 0.6rem">
+        <span class="pill" style="background: rgba(255,255,255,0.2); color:#fff; font-size:0.75rem; letter-spacing:0.04em">PLATEFORME SANTÉ CONNECTÉE · SMARTHEALTHCARE</span>
+      </div>
+      <h1>Plateforme Intelligente d'Hôpital Connecté & Soins à Domicile</h1>
+      <p>Architecture microservices interopérables (SOAP, REST, GraphQL, gRPC) pour la surveillance des patients et la prise en charge d'urgence en temps réel.</p>
       <div class="row mt">
-        <a class="btn" routerLink="/urgences"><app-icon name="zap" /> Simuler une urgence</a>
+        <a class="btn" style="background: #ffffff; color: #ea580c; box-shadow: 0 4px 14px rgba(0,0,0,0.2)" routerLink="/urgences"><app-icon name="zap" /> Urgences & Télémétrie</a>
         <a class="btn" routerLink="/dashboard"><app-icon name="activity" /> Tableau de bord médical</a>
-        <a class="btn" routerLink="/portail"><app-icon name="calendar" /> Prendre rendez-vous</a>
+        <a class="btn" routerLink="/portail"><app-icon name="calendar" /> Portail Patient</a>
       </div>
     </section>
 
     <div class="grid g4 mt">
-      <div class="card kpi hover-lift"><span class="ico" style="background:linear-gradient(135deg,#0e9aa7,#2563eb)"><app-icon name="user" [size]="22" /></span>
+      <div class="card kpi hover-lift"><span class="ico" style="background:linear-gradient(135deg,#0c0c0f,#f59e0b)"><app-icon name="user" [size]="22" /></span>
         <div><div class="n"><app-count [value]="stats()?.totalPatients ?? 0" /></div><div class="muted small">patients suivis</div></div></div>
-      <div class="card kpi hover-lift"><span class="ico" style="background:linear-gradient(135deg,#f97316,#ef4444)"><app-icon name="alert" [size]="22" /></span>
+      <div class="card kpi hover-lift"><span class="ico" style="background:linear-gradient(135deg,#f43f5e,#be123c)"><app-icon name="alert" [size]="22" /></span>
         <div><div class="n"><app-count [value]="stats()?.alertesNonTraitees ?? 0" /></div><div class="muted small">alertes non traitées</div></div></div>
-      <div class="card kpi hover-lift"><span class="ico" style="background:linear-gradient(135deg,#8b5cf6,#e535ab)"><app-icon name="zap" [size]="22" /></span>
+      <div class="card kpi hover-lift"><span class="ico" style="background:linear-gradient(135deg,#0c0c0f,#d97706)"><app-icon name="zap" [size]="22" /></span>
         <div><div class="n"><app-count [value]="wf.executions().length" /></div><div class="muted small">workflows exécutés</div></div></div>
-      <div class="card kpi hover-lift"><span class="ico" style="background:linear-gradient(135deg,#16a34a,#0e9aa7)"><app-icon name="shield" [size]="22" /></span>
-        <div><div class="n"><app-count [value]="health.upCount()" />/4</div><div class="muted small">services en ligne</div></div></div>
+      <div class="card kpi hover-lift"><span class="ico" style="background:linear-gradient(135deg,#f59e0b,#ea580c)"><app-icon name="shield" [size]="22" /></span>
+        <div><div class="n"><app-count [value]="health.upCount()" />/7</div><div class="muted small">services en ligne</div></div></div>
     </div>
 
     <div class="grid g-side mt">
@@ -127,6 +130,9 @@ export class Home {
     { key: 'rest-portal', proto: 'REST', label: 'Portail patient & RDV' },
     { key: 'graphql-dashboard', proto: 'GraphQL', label: 'Tableau de bord médical' },
     { key: 'grpc-telemetry', proto: 'gRPC', label: 'Télémétrie & alertes' },
+    { key: 'notifications', proto: 'REST', label: 'Notifications multi-canaux (:8088)' },
+    { key: 'teleconsultation', proto: 'REST', label: 'Téléconsultation WebRTC/SSE (:8089)' },
+    { key: 'clinical-triage', proto: 'REST', label: 'Triage clinique NEWS2 (:8090)' },
   ];
 
   constructor() {

@@ -13,6 +13,12 @@ export interface LigneOrdonnance { medicament: string; posologie: string; duree:
 export interface Ordonnance {
   id: number; patientId: string; medecin: string; dateEmission: string; remarques?: string; lignes: LigneOrdonnance[];
 }
+export interface ConsultationMessage {
+  id: number; rendezVousId: number; senderName: string; senderRole: string; content: string; sentAt: string;
+}
+export interface PersonalVital {
+  id: number; patientId: string; systolic?: number; diastolic?: number; glucose?: number; weight?: number; heartRate?: number; notes?: string; recordedAt: string;
+}
 
 // ---------- SOAP (assurance) ----------
 export interface DroitsCnam {
@@ -73,5 +79,9 @@ export interface WorkflowStep { name: string; protocol: 'gRPC' | 'SOAP' | 'REST'
 export interface WorkflowExecution {
   id: string; startedAt: string; finishedAt?: string; status: 'RUNNING' | 'COMPLETED' | 'PARTIAL' | 'FAILED';
   alert: AlertEvent; steps: WorkflowStep[]; fiche?: Fiche | null;
+  acknowledgementStatus?: 'PENDING' | 'IN_PROGRESS' | 'CLOSED';
+  acknowledgedBy?: string;
+  acknowledgedAt?: string;
+  medicalNotes?: string;
 }
 export type HealthMap = Record<string, 'UP' | 'DOWN'>;
