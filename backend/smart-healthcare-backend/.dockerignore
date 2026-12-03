@@ -1,0 +1,10 @@
+**/target/
+**/.mvn/wrapper/maven-wrapper.jar
+.git/
+.idea/
+.vscode/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store

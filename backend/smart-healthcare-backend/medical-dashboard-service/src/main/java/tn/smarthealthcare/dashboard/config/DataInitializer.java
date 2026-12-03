@@ -25,6 +25,9 @@ public class DataInitializer implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
+        if (patients.count() > 0) {
+            return;
+        }
         patients.saveAll(List.of(
                 p("PAT-001", "Ben Salah", "Ahmed",   LocalDate.of(1968, 3, 14),  "M", "Cardiologie",    "Insuffisance cardiaque",  NiveauRisque.ELEVE,    "12 Rue de Marseille, Tunis", "+216 98 111 001"),
                 p("PAT-002", "Trabelsi",  "Fatma",   LocalDate.of(1954, 7, 2),   "F", "Pneumologie",    "BPCO",                    NiveauRisque.CRITIQUE, "45 Avenue Habib Bourguiba, Sousse", "+216 97 222 002"),

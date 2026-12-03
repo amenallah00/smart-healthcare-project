@@ -25,5 +25,6 @@ public class RendezVous {
     private String statut;
 
     private boolean urgent;
+    private boolean reminderSent;
     private LocalDateTime creeLe;
 }

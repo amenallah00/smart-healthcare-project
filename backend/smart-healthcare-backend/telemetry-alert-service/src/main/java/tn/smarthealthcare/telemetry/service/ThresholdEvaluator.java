@@ -24,14 +24,30 @@ import java.util.UUID;
 @Component
 public class ThresholdEvaluator {
 
+    public record Thresholds(int hrHigh, int hrCritical, int spo2High, int spo2Critical, double tempHigh, int sysHigh) {}
+
+    private volatile Thresholds current = new Thresholds(120, 150, 90, 85, 39.5, 180);
+
+    public Thresholds getThresholds() {
+        return current;
+    }
+
+    public Thresholds updateThresholds(Thresholds next) {
+        if (next != null) {
+            this.current = next;
+        }
+        return this.current;
+    }
+
     public List<EmergencyAlert> evaluate(VitalSigns v) {
         List<EmergencyAlert> out = new ArrayList<>();
+        Thresholds tCfg = this.current;
 
         int hr = v.getHeartRate();
         if (hr > 0) {
-            if (hr > 150 || hr < 40)
+            if (hr > tCfg.hrCritical() || hr < 40)
                 out.add(alert(v, "CRISE_CARDIAQUE", Severity.SEVERITY_CRITICAL, "Frequence cardiaque critique : " + hr + " bpm", hr, "bpm"));
-            else if (hr >= 120)
+            else if (hr >= tCfg.hrHigh())
                 out.add(alert(v, "TACHYCARDIE", Severity.SEVERITY_HIGH, "Tachycardie : " + hr + " bpm", hr, "bpm"));
             else if (hr < 50)
                 out.add(alert(v, "BRADYCARDIE", Severity.SEVERITY_HIGH, "Bradycardie : " + hr + " bpm", hr, "bpm"));
@@ -39,15 +55,15 @@ public class ThresholdEvaluator {
 
         int spo2 = v.getSpo2();
         if (spo2 > 0) {
-            if (spo2 < 85)
+            if (spo2 < tCfg.spo2Critical())
                 out.add(alert(v, "DETRESSE_RESPIRATOIRE", Severity.SEVERITY_CRITICAL, "Saturation en oxygene critique : " + spo2 + " %", spo2, "%"));
-            else if (spo2 < 90)
+            else if (spo2 < tCfg.spo2High())
                 out.add(alert(v, "HYPOXEMIE", Severity.SEVERITY_HIGH, "Hypoxemie : SpO2 a " + spo2 + " %", spo2, "%"));
         }
 
         double t = v.getTemperature();
         if (t > 0) {
-            if (t >= 39.5)
+            if (t >= tCfg.tempHigh())
                 out.add(alert(v, "FIEVRE_ELEVEE", Severity.SEVERITY_HIGH, "Fievre elevee : " + t + " °C", t, "°C"));
             else if (t < 35.0)
                 out.add(alert(v, "HYPOTHERMIE", Severity.SEVERITY_HIGH, "Hypothermie : " + t + " °C", t, "°C"));
@@ -55,7 +71,7 @@ public class ThresholdEvaluator {
 
         int sys = v.getSystolic();
         if (sys > 0) {
-            if (sys >= 180)
+            if (sys >= tCfg.sysHigh())
                 out.add(alert(v, "CRISE_HYPERTENSIVE", Severity.SEVERITY_HIGH, "Tension systolique elevee : " + sys + " mmHg", sys, "mmHg"));
             else if (sys < 80)
                 out.add(alert(v, "HYPOTENSION_SEVERE", Severity.SEVERITY_HIGH, "Hypotension severe : " + sys + " mmHg", sys, "mmHg"));

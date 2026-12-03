@@ -19,4 +19,10 @@ public class WorkflowExecution {
     private final List<WorkflowStep> steps = new CopyOnWriteArrayList<>();
     /** Fiche d'intervention consolidee retournee par GraphQL. */
     private Map<String, Object> fiche;
+
+    /** Acquittement medical : PENDING, IN_PROGRESS, CLOSED */
+    private String acknowledgementStatus = "PENDING";
+    private String acknowledgedBy;
+    private Instant acknowledgedAt;
+    private String medicalNotes;
 }

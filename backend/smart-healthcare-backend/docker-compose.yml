@@ -1,34 +1,97 @@
-# Lancement complet :  docker compose up --build
-# Avec le capteur IoT virtuel :  docker compose --profile sim up --build
+
 name: smart-healthcare
 
 services:
+
+  # ---------- Base de données : MySQL installé sur Windows ----------
+  # Connexion via host.docker.internal
+  # Aucun conteneur MySQL supplémentaire n'est nécessaire.
+
   # ---------- Service 1 : SOAP ----------
   patient-insurance-service:
     build: ./patient-insurance-service
-    ports: ["8083:8083"]
+    ports:
+      - "8083:8083"
+    environment:
+      DB_HOST: host.docker.internal
+      DB_PORT: "3306"
+      DB_USERNAME: root
+      DB_PASSWORD: "${DB_PASSWORD}"
+    restart: unless-stopped
 
   # ---------- Service 2 : REST ----------
   patient-portal-service:
     build: ./patient-portal-service
-    ports: ["8082:8082"]
+    ports:
+      - "8082:8082"
+    environment:
+      DB_HOST: host.docker.internal
+      DB_PORT: "3306"
+      DB_USERNAME: root
+      DB_PASSWORD: "${DB_PASSWORD}"
+    restart: unless-stopped
 
   # ---------- Service 3 : GraphQL ----------
   medical-dashboard-service:
     build: ./medical-dashboard-service
-    ports: ["8086:8086"]
+    ports:
+      - "8086:8086"
+    environment:
+      DB_HOST: host.docker.internal
+      DB_PORT: "3306"
+      DB_USERNAME: root
+      DB_PASSWORD: "${DB_PASSWORD}"
+    restart: unless-stopped
 
   # ---------- Service 4 : gRPC ----------
   telemetry-alert-service:
     build: ./telemetry-alert-service
     ports:
-      - "9091:9091"   # gRPC
-      - "8087:8087"   # supervision HTTP
+      - "9091:9091"
+      - "8087:8087"
+    restart: unless-stopped
 
-  # ---------- Orchestrateur (Partie A) ----------
+  # ---------- Service 5 : Notifications ----------
+  notification-service:
+    build: ./notification-service
+    ports:
+      - "8088:8088"
+    environment:
+      DB_HOST: host.docker.internal
+      DB_PORT: "3306"
+      DB_USERNAME: root
+      DB_PASSWORD: "${DB_PASSWORD}"
+    restart: unless-stopped
+
+  # ---------- Service 6 : Téléconsultation ----------
+  teleconsultation-service:
+    build: ./teleconsultation-service
+    ports:
+      - "8089:8089"
+    environment:
+      DB_HOST: host.docker.internal
+      DB_PORT: "3306"
+      DB_USERNAME: root
+      DB_PASSWORD: "${DB_PASSWORD}"
+    restart: unless-stopped
+
+  # ---------- Service 7 : Triage clinique ----------
+  clinical-triage-service:
+    build: ./clinical-triage-service
+    ports:
+      - "8090:8090"
+    environment:
+      DB_HOST: host.docker.internal
+      DB_PORT: "3306"
+      DB_USERNAME: root
+      DB_PASSWORD: "${DB_PASSWORD}"
+    restart: unless-stopped
+
+  # ---------- Orchestrateur ----------
   alert-orchestrator:
     build: ./alert-orchestrator
-    ports: ["8084:8084"]
+    ports:
+      - "8084:8084"
     environment:
       INSURANCE_URL: http://patient-insurance-service:8083
       PORTAL_URL: http://patient-portal-service:8082
@@ -36,29 +99,50 @@ services:
       TELEMETRY_GRPC_HOST: telemetry-alert-service
       TELEMETRY_GRPC_PORT: "9091"
       TELEMETRY_HTTP_URL: http://telemetry-alert-service:8087
+      NOTIFICATIONS_URL: http://notification-service:8088
+      TELECONSULT_URL: http://teleconsultation-service:8089
+      TRIAGE_URL: http://clinical-triage-service:8090
     depends_on:
       - patient-insurance-service
       - patient-portal-service
       - medical-dashboard-service
       - telemetry-alert-service
+      - notification-service
+      - teleconsultation-service
+      - clinical-triage-service
+    restart: unless-stopped
 
-  # ---------- API Gateway (point d'entree unique) ----------
+  # ---------- API Gateway ----------
   api-gateway:
     build: ./api-gateway
-    ports: ["8085:8085"]
+    ports:
+      - "8085:8085"
     environment:
       PORTAL_URL: http://patient-portal-service:8082
       INSURANCE_URL: http://patient-insurance-service:8083
       DASHBOARD_URL: http://medical-dashboard-service:8086
       ORCHESTRATOR_URL: http://alert-orchestrator:8084
+      NOTIFICATIONS_URL: http://notification-service:8088
+      TELECONSULT_URL: http://teleconsultation-service:8089
+      TRIAGE_URL: http://clinical-triage-service:8090
     depends_on:
       - alert-orchestrator
+      - notification-service
+      - teleconsultation-service
+      - clinical-triage-service
+    restart: unless-stopped
 
-
-  # ---------- Capteur IoT virtuel (optionnel) ----------
+  # ---------- Simulateur IoT virtuel : optionnel ----------
   sensor-simulator:
     build: ./iot-sensor-simulator
-    profiles: ["sim"]
-    command: ["--patient", "PAT-001", "--scenario", "cardiac", "--anomaly-after", "15"]
+    profiles:
+      - sim
+    command:
+      - "--patient"
+      - "PAT-001"
+      - "--scenario"
+      - "cardiac"
+      - "--anomaly-after"
+      - "15"
     depends_on:
       - telemetry-alert-service

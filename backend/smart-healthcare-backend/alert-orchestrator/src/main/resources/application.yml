@@ -13,6 +13,9 @@ orchestrator:
   telemetry-host: ${TELEMETRY_GRPC_HOST:localhost}
   telemetry-port: ${TELEMETRY_GRPC_PORT:9091}
   telemetry-http-url: ${TELEMETRY_HTTP_URL:http://localhost:8087}
+  notifications-url: ${NOTIFICATIONS_URL:http://localhost:8088}
+  teleconsult-url: ${TELECONSULT_URL:http://localhost:8089}
+  triage-url: ${TRIAGE_URL:http://localhost:8090}
   # Severite minimale declenchant le workflow : MODERATE | HIGH | CRITICAL
   min-severity: ${MIN_SEVERITY:HIGH}
   # Acte de nomenclature CNAM utilise pour une consultation d'urgence

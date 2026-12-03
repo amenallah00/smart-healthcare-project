@@ -8,6 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import tn.smarthealthcare.portal.dto.Requests.*;
 import tn.smarthealthcare.portal.entities.RendezVous;
+import tn.smarthealthcare.portal.services.AppointmentReminderScheduler;
 import tn.smarthealthcare.portal.services.RendezVousService;
 
 import java.util.List;
@@ -19,6 +20,7 @@ import java.util.List;
 public class RendezVousController {
 
     private final RendezVousService service;
+    private final AppointmentReminderScheduler reminderScheduler;
 
     @GetMapping
     @Operation(summary = "Lister les rendez-vous (filtre optionnel : patientId)")
@@ -45,4 +47,10 @@ public class RendezVousController {
     @Operation(summary = "Reserver automatiquement un creneau de consultation d'urgence",
                description = "Appele par l'orchestrateur lors d'une alerte medicale.")
     public RendezVous urgence(@Valid @RequestBody UrgenceRequest r) { return service.urgence(r); }
+
+    @GetMapping("/reminders")
+    @Operation(summary = "Lister les rappels automatiques 24h envoyes")
+    public List<AppointmentReminderScheduler.ReminderRecord> reminders(@RequestParam(required = false) String patientId) {
+        return reminderScheduler.getReminders(patientId);
+    }
 }

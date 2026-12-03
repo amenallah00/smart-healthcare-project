@@ -10,6 +10,9 @@ public record OrchestratorProperties(
         String telemetryHost,
         int telemetryPort,
         String telemetryHttpUrl,
+        String notificationsUrl,
+        String teleconsultUrl,
+        String triageUrl,
         String minSeverity,
         String urgentActCode) {
 }

@@ -7,4 +7,5 @@ import java.util.List;
 
 public interface FeuilleSoinsRepository extends JpaRepository<FeuilleSoins, Long> {
     List<FeuilleSoins> findByPatientIdOrderByDateSoinsDesc(String patientId);
+    boolean existsByNumero(String numero);
 }

@@ -59,8 +59,13 @@ public class InsuranceService {
         ActeMedical a = getActe(codeActe);
         Couverture c = calculer(p, a, quantite);
         LocalDateTime now = LocalDateTime.now();
-        long n = sequence.incrementAndGet();
-        String numero = "FS-%d-%06d".formatted(now.getYear(), n);
+        long n = Math.max(sequence.get(), 1000 + feuilles.count());
+        String numero;
+        do {
+            n++;
+            numero = "FS-%d-%06d".formatted(now.getYear(), n);
+        } while (feuilles.existsByNumero(numero));
+        sequence.set(n);
         FeuilleSoins fs = FeuilleSoins.builder()
                 .numero(numero).patientId(patientId).codeActe(a.getCode()).libelleActe(a.getLibelle())
                 .praticien(praticien).dateSoins(now).quantite(quantite)

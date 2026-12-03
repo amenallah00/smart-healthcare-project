@@ -24,6 +24,9 @@ public class DataInitializer implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
+        if (patients.count() > 0) {
+            return;
+        }
         actes.saveAll(List.of(
                 acte("C",    "Consultation de medecine generale",           "35.000", 80),
                 acte("CS",   "Consultation de medecin specialiste",         "45.000", 80),

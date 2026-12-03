@@ -34,4 +34,13 @@ public class CreneauController {
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Publier un nouveau creneau (medecin / administrateur)")
     public Creneau create(@Valid @RequestBody CreneauRequest r) { return service.create(r); }
+
+    @PatchMapping("/{id}/toggle")
+    @Operation(summary = "Ouvrir ou bloquer un creneau (medecin)")
+    public Creneau toggle(@PathVariable Long id) { return service.toggleDisponible(id); }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Supprimer un creneau")
+    public void delete(@PathVariable Long id) { service.delete(id); }
 }

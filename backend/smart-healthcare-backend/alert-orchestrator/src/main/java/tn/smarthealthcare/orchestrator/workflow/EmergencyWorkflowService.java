@@ -9,6 +9,7 @@ import tn.smarthealthcare.orchestrator.clients.InsuranceSoapClient;
 import tn.smarthealthcare.orchestrator.clients.InsuranceSoapClient.DroitsCnam;
 import tn.smarthealthcare.orchestrator.clients.InsuranceSoapClient.FeuilleInfo;
 import tn.smarthealthcare.orchestrator.clients.PortalRestClient;
+import tn.smarthealthcare.orchestrator.clients.TriageRestClient;
 import tn.smarthealthcare.orchestrator.config.OrchestratorProperties;
 import tn.smarthealthcare.orchestrator.model.AlertEvent;
 import tn.smarthealthcare.orchestrator.model.WorkflowExecution;
@@ -53,17 +54,22 @@ public class EmergencyWorkflowService {
     private final InsuranceSoapClient soap;
     private final PortalRestClient rest;
     private final DashboardGraphQlClient graphql;
+    private final TriageRestClient triage;
     private final OrchestratorProperties props;
     private final WorkflowEventPublisher events;
+    private final tn.smarthealthcare.orchestrator.notifications.NotificationService notificationService;
     private final Deque<WorkflowExecution> history = new ConcurrentLinkedDeque<>();
 
     public EmergencyWorkflowService(InsuranceSoapClient soap, PortalRestClient rest, DashboardGraphQlClient graphql,
-                                    OrchestratorProperties props, WorkflowEventPublisher events) {
+                                    TriageRestClient triage, OrchestratorProperties props, WorkflowEventPublisher events,
+                                    tn.smarthealthcare.orchestrator.notifications.NotificationService notificationService) {
         this.soap = soap;
         this.rest = rest;
         this.graphql = graphql;
+        this.triage = triage;
         this.props = props;
         this.events = events;
+        this.notificationService = notificationService;
     }
 
     public List<WorkflowExecution> executions() { return List.copyOf(history); }
@@ -84,6 +90,12 @@ public class EmergencyWorkflowService {
         // ---- Etape 1 : gRPC ------------------------------------------------
         this.<Object>step(ex, "Reception de l'alerte critique", "gRPC", () -> Outcome.ok(null,
                 alert.type() + " (" + alert.severity() + ") - " + alert.message()));
+
+        // ---- Etape 1b : Triage Clinique NEWS2 ------------------------------
+        Map<String, Object> triageRes = this.<Map<String, Object>>step(ex, "Evaluation score clinique NEWS2", "REST", () -> {
+            Map<String, Object> tr = triage.evaluate(alert);
+            return Outcome.ok(tr, "NEWS2 = " + tr.get("news2Score") + " (" + tr.get("triageLevel") + ") -> " + tr.get("recommendedService"));
+        }).value();
 
         // ---- Etape 2 : SOAP ------------------------------------------------
         String acte = props.urgentActCode();
@@ -114,7 +126,10 @@ public class EmergencyWorkflowService {
 
         // ---- Etape 4 : GraphQL ---------------------------------------------
         Map<String, Object> creneau = rdv == null ? Map.of() : asMap(rdv.get("creneau"));
-        String reco = recommandations(alert, droits, ambulance != null);
+        String triageNote = triageRes != null
+                ? " [NEWS2=" + triageRes.get("news2Score") + " · " + triageRes.get("triageLevel") + " · Orientation: " + triageRes.get("recommendedService") + "]"
+                : "";
+        String reco = recommandations(alert, droits, ambulance != null) + triageNote;
         Map<String, Object> fiche = this.<Map<String, Object>>step(ex, "Consolidation de la fiche d'intervention", "GraphQL", () -> {
             Map<String, Object> f = graphql.consolider(new FicheParams(alert,
                     droits == null ? null : droits.droitsOuverts(), droits == null ? null : droits.taux(),
@@ -125,6 +140,12 @@ public class EmergencyWorkflowService {
                     ambulance == null ? null : ((Number) ambulance.get("etaMinutes")).intValue(), reco));
             return Outcome.ok(f, "Fiche d'intervention #" + f.get("id") + " publiee sur le tableau de bord medical");
         }).value();
+
+        // ---- Etape 5 : Notifications multi-canaux -------------------------
+        this.<String>step(ex, "Diffusion des notifications d'urgence (SMS / Email / Webhook)", "REST", () -> {
+            notificationService.notifyEmergency(ex);
+            return Outcome.ok("SUCCESS", "SMS envoyé au SAMU, Email envoyé au Dr. Ben Ali et Webhook dispatcher activé");
+        });
 
         // ---- Bilan ---------------------------------------------------------
         ex.setFiche(fiche);

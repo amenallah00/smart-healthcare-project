@@ -7,6 +7,7 @@ import tn.smarthealthcare.portal.entities.Creneau;
 import tn.smarthealthcare.portal.exceptions.NotFoundException;
 import tn.smarthealthcare.portal.repositories.CreneauRepository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -21,8 +22,13 @@ public class CreneauService {
             return hasSpec ? repo.findBySpecialiteIgnoreCaseOrderByDateHeure(specialite)
                            : repo.findAll().stream().sorted((a, b) -> a.getDateHeure().compareTo(b.getDateHeure())).toList();
         }
-        return hasSpec ? repo.findByDisponibleAndSpecialiteIgnoreCaseOrderByDateHeure(disponible, specialite)
-                       : repo.findByDisponibleOrderByDateHeure(disponible);
+        List<Creneau> found = hasSpec ? repo.findByDisponibleAndSpecialiteIgnoreCaseOrderByDateHeure(disponible, specialite)
+                                      : repo.findByDisponibleOrderByDateHeure(disponible);
+        if (Boolean.TRUE.equals(disponible)) {
+            LocalDateTime cutoff = LocalDateTime.now().minusMinutes(30);
+            return found.stream().filter(c -> c.getDateHeure() != null && !c.getDateHeure().isBefore(cutoff)).toList();
+        }
+        return found;
     }
 
     public Creneau get(Long id) {
@@ -32,5 +38,15 @@ public class CreneauService {
     public Creneau create(CreneauRequest r) {
         return repo.save(Creneau.builder().medecin(r.medecin()).specialite(r.specialite())
                 .dateHeure(r.dateHeure()).dureeMinutes(r.dureeMinutes()).disponible(true).build());
+    }
+
+    public Creneau toggleDisponible(Long id) {
+        Creneau c = get(id);
+        c.setDisponible(!c.isDisponible());
+        return repo.save(c);
+    }
+
+    public void delete(Long id) {
+        repo.deleteById(id);
     }
 }
